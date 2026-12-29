@@ -1,0 +1,14 @@
+/bin/
+/dist/
+*.exe
+*.zip
+*.pdb
+*.log
+*.wav
+*.tmp
+keys.txt*
+config.json
+.env*
+__pycache__/
+.venv/
+.vs/

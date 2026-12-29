@@ -1,0 +1,13 @@
+# OpenGrip
+
+An independent Windows x64 controller utility compatible with WhisPrompt hardware. Unofficial, with no manufacturer affiliation or endorsement. OpenGrip does not edit third-party hook settings. Remap single, double, triple and long presses, switch between pointer and gesture modes, or use the wheel to navigate text and lists. The settings UI is in Chinese.
+
+[Download the executable](https://github.com/milantk-618/OpenGrip/releases/latest/download/OpenGrip.exe) · [Releases](https://github.com/milantk-618/OpenGrip/releases) · [Source](../README.md)
+
+1. Connect and unlock the controller. The supported HID interface is `VID_303A&PID_8001&MI_02`. Exit the vendor app.
+2. Run the unsigned executable from a writable folder on Windows x64 with .NET Framework 4.8. Start with a blank text editor.
+3. Tap C to lock the system pointer and enable gestures. Swipe horizontally to move the caret or vertically to scroll. **Press Esc to unlock.** While locked, physical left clicks from all mice are briefly buffered to reject accidental clicks during swipes.
+4. Hold B and swipe or turn the wheel to select text. Triple-tap C to copy. Double-tap A to paste. A single tap on A sends Enter, which may submit messages.
+5. Hold A for WeChat dictation using Ctrl + Win. WeChat may use online services. Optional local ASR needs a separate compatible Voice Hub installation and weights. Neither is bundled.
+
+Closing the window keeps the utility in the tray. Save changes with 保存并应用. Exit via 退出 in the tray menu. To build from source run `.\build.ps1 -Test` in Windows PowerShell. See [privacy](../PRIVACY.md), [notice](../NOTICE.md), [MIT](../LICENSE) and [build instructions](build.md).
