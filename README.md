@@ -2,17 +2,17 @@
 
 # OpenGrip
 
-**独立开发的 Windows 手柄工具 · 非官方项目**
+## 适用于 WhisPrompt 手柄的第三方开源工具
 
-当前适配 WhisPrompt 手柄。OpenGrip 与设备厂商没有隶属、授权或合作关系。文中的第三方品牌仅用于说明兼容性。公开版不读取或修改厂商的回调配置。
+**Windows x64 · 非官方项目**　按住 A 说话，左右滑动调整光标位置，按住 B 滑动选字，按下滚轮打开任务视图。你可以自定义单击、双击、三击和长按，也可以选择微信语音输入或本机语音识别。无需刷写固件。
 
-[隐私说明](PRIVACY.md) · [知识产权声明](NOTICE.md)
-
-**用一只手完成听写、改字和翻页。** 按住 A 说话，左右滑动调整光标，按住 B 滑动选字，快速上滑翻阅长文档。按键、滚轮和触摸板都能在本机设置。
+> OpenGrip 为独立开发的第三方项目，与 WhisPrompt 设备厂商没有隶属、授权或合作关系，也未获厂商背书。设备名称仅用于说明兼容性。公开版不读取或修改厂商回调配置。
 
 [下载单文件 EXE](https://github.com/milantk-618/OpenGrip/releases/latest/download/OpenGrip.exe) · [便携包与校验值](https://github.com/milantk-618/OpenGrip/releases/latest) · [操作手册](docs/guide.md) · [English](docs/english.md) · [MIT](LICENSE)
 
-![OpenGrip 触摸板设置，左边是手柄示意图，右边是手势与灵敏度](docs/touchpad.png)
+![OpenGrip 默认键位示意图，标注听写、选字、模式切换、滚轮和四向手势](docs/controls.svg)
+
+[放大查看键位图](docs/controls.svg) · [隐私说明](PRIVACY.md) · [知识产权声明](NOTICE.md)
 
 ## 第一次使用
 
@@ -43,6 +43,8 @@
 - **滚轮**　智能模式在任务视图、编辑区和下拉框中分别尝试切换窗口、移动光标和逐项选择。普通模式保留系统滚动。
 - **语音**　微信处理语音时可能使用网络。本机识别可对接独立的 Voice Hub，需另备运行环境和权重。详见[语音与隐私](docs/audio.md)。
 - **完成通知**　可选的 `--codex` 和 `--claude` 命令只传递本机会话事件，不解析输入正文。由用户自行选择接入，不改写第三方配置。见[接入指南](docs/hooks.md)。
+
+![OpenGrip 设置界面和触摸板灵敏度选项](docs/touchpad.png)
 
 ## 从源码运行
 

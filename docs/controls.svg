@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" width="1100" height="460" role="img" aria-labelledby="title desc">
+  <title id="title">OpenGrip 默认操作示意图</title>
+  <desc id="desc">长按 A 听写，长按 B 配合滑动选字。单击 C 切换触摸板模式，双击 C 切换滚轮模式。按滚轮打开任务视图，转动选择窗口。四向模式下左右移动光标，上下滚动，按 Esc 恢复指针。</desc>
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2=".55" y2="1">
+      <stop stop-color="#44e0c5"/><stop offset="1" stop-color="#168091"/>
+    </linearGradient>
+    <pattern id="ridges" width="15" height="5" patternUnits="userSpaceOnUse"><path d="M0 2H15" stroke="#9aaeb8" stroke-width="1.5"/></pattern>
+    <style>
+      text {font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#183943;font-size:21px}
+      .key {font-weight:700;font-size:26px;fill:#006d68}
+      .small {font-size:18px;fill:#3c5a62}
+      .wire {fill:none;stroke:#187e79;stroke-width:2;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1100" height="460" rx="24" fill="#eff6f6"/>
+  <!-- Same model coordinates as DeviceView.Model in the public Windows app. -->
+  <g transform="translate(351 -5) scale(1.12)">
+    <rect x="93" y="48" width="58" height="15" rx="7" fill="#222c37"/>
+    <rect x="67" y="60" width="218" height="313" rx="34" fill="#114a57"/>
+    <rect x="63" y="54" width="218" height="312" rx="34" fill="url(#shell)" stroke="#0b575b"/>
+    <g fill="#222c37">
+      <rect x="62" y="55" width="64" height="310" rx="30"/>
+      <rect x="232" y="57" width="35" height="21" rx="9"/>
+      <rect x="271" y="121" width="19" height="50" rx="8"/>
+      <path d="M146 74h67" stroke="#222c37" stroke-width="5" stroke-dasharray=".1 11" stroke-linecap="round"/>
+    </g>
+    <rect x="275" y="126" width="11" height="40" fill="url(#ridges)"/>
+    <rect x="137" y="95" width="131" height="212" rx="17" fill="#b9fff1" fill-opacity=".26" stroke="#0b575b"/>
+    <path d="M76 137v11m4-11v11m4-11v11M181 250v10m10-15v20m10-25v30m10-25v20m10-15v10" stroke="#dbfffb" stroke-width="2"/>
+    <path d="M203 147v67m-8-59 8-8 8 8m-16 51 8 8 8-8M169 181h67m-59-8-8 8 8 8m51-16 8 8-8 8" stroke="#eafffe" stroke-width="3" stroke-linecap="round" fill="none"/>
+  </g>
+  <g class="wire">
+    <path d="M473 56H330L304 82H258"/>
+    <path d="M424 155H391L324 222H258"/>
+    <path d="M634 70H730L748 52H776"/>
+    <path d="M669 154H724L760 190H776"/>
+    <path d="M578 247H687L756 316H776"/>
+  </g>
+  <g stroke="white" stroke-width="3" fill="#007b70">
+    <circle cx="473" cy="56" r="6"/><circle cx="424" cy="155" r="6"/>
+    <circle cx="634" cy="70" r="6"/><circle cx="669" cy="154" r="6"/><circle cx="578" cy="247" r="6"/>
+  </g>
+  <text x="42" y="90" class="key">B 键 · 选字</text>
+  <text x="42" y="129">按住后左右滑动选字</text>
+  <text x="42" y="161">单击空格，双击退格</text>
+  <text x="42" y="230" class="key">C 键 · 切换模式</text>
+  <text x="42" y="269">单击切换触摸板模式</text>
+  <text x="42" y="301">双击切换滚轮模式</text>
+  <text x="42" y="333">三击复制</text>
+  <text x="42" y="411" class="small">OpenGrip　/　默认键位</text>
+  <text x="792" y="60" class="key">A 键 · 听写</text>
+  <text x="792" y="98">长按说话，松开结束</text>
+  <text x="792" y="130">单击回车，双击粘贴</text>
+  <text x="792" y="198" class="key">滚轮 · 任务视图</text>
+  <text x="792" y="235">按下打开，滚动选窗口</text>
+  <text x="792" y="267">再次按下确认</text>
+  <text x="792" y="324" class="key">触摸板 · 四向手势</text>
+  <text x="792" y="361">左右移光标，上下翻阅</text>
+  <text x="792" y="393">按 Esc 恢复指针移动</text>
+</svg>
