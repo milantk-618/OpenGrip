@@ -10,4 +10,10 @@ An independent Windows x64 controller utility compatible with WhisPrompt hardwar
 4. Hold B and swipe or turn the wheel to select text. Triple-tap C to copy. Double-tap A to paste. A single tap on A sends Enter, which may submit messages.
 5. Hold A for WeChat dictation using Ctrl + Win. WeChat may use online services. Optional local ASR needs a separate compatible Voice Hub installation and weights. Neither is bundled.
 
+### Changes in v1.2.0
+
+- Assign 换行（Shift+Enter） to insert a line break in supported editors.
+- In Windows Task View, smart mode uses both mouse and controller wheels to select windows. Each wheel event advances at most one window. Press Esc to cancel.
+- New profiles use natural scrolling. Swipe up to read further down. Existing profiles keep their saved mappings. Set 上滑 to 向下滚动 and 下滑 to 向上滚动 to switch.
+
 Closing the window keeps the utility in the tray. Save changes with 保存并应用. Exit via 退出 in the tray menu. To build from source run `.\build.ps1 -Test` in Windows PowerShell. See [privacy](../PRIVACY.md), [notice](../NOTICE.md), [MIT](../LICENSE) and [build instructions](build.md).

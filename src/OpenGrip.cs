@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Threading;
 [assembly:System.Reflection.AssemblyTitle("OpenGrip")]
 [assembly:System.Reflection.AssemblyProduct("OpenGrip")]
-[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
 class OpenGrip:Form {
  [StructLayout(LayoutKind.Sequential)] struct Device {public ushort page,usage;public uint flags;public IntPtr hwnd;}
  [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(Device[] d,uint count,uint size);
@@ -255,14 +255,14 @@ class OpenGrip:Form {
   if(GetAsyncKeyState(17)<0||GetAsyncKeyState(91)<0||GetAsyncKeyState(92)<0)return;
   keybd_event(162,29,0,UIntPtr.Zero);keybd_event(91,91,1,UIntPtr.Zero);ctrl=true;diag[8].Set();tray.Text="OpenGrip · 微信 · Ctrl + Win";
  }
- static readonly string[] actions="None Paste Copy Enter Backspace Undo Redo Codex Maximize Windows Board Escape Tab Space Left Right SelectAll Cut Find Save Home End Up Down Delete NewTab CloseTab SwitchTab Screenshot TogglePad ToggleWheel ScrollUp ScrollDown CaretLeft CaretRight SelectLeft SelectRight".Split(' ');
- static readonly string[] captions="未分配 粘贴 复制 回车／发送 退格 撤销 重做 打开_Codex 最大化／还原 任务视图 完成记录 退出_Esc 制表_Tab 空格 向左 向右 全选 剪切 查找 保存 行首 行尾 向上 向下 删除 新建标签 关闭标签 下一标签 截图 切换触摸板模式 切换滚轮模式 向上滚动 向下滚动 光标左移 光标右移 向左选字 向右选字".Replace("_","·").Split(' ');
+ static readonly string[] actions="None Paste Copy Enter ShiftEnter Backspace Undo Redo Codex Maximize Windows Board Escape Tab Space Left Right SelectAll Cut Find Save Home End Up Down Delete NewTab CloseTab SwitchTab Screenshot TogglePad ToggleWheel ScrollUp ScrollDown CaretLeft CaretRight SelectLeft SelectRight".Split(' ');
+ static readonly string[] captions="未分配 粘贴 复制 回车／发送 换行（Shift+Enter） 退格 撤销 重做 打开_Codex 最大化／还原 任务视图 完成记录 退出_Esc 制表_Tab 空格 向左 向右 全选 剪切 查找 保存 行首 行尾 向上 向下 删除 新建标签 关闭标签 下一标签 截图 切换触摸板模式 切换滚轮模式 向上滚动 向下滚动 光标左移 光标右移 向左选字 向右选字".Replace("_","·").Split(' ');
  static string[] Defaults(){return new string[]{
   "Enter","Paste","None","Voice",
   "Space","Backspace","None","HoldSelect",
   "TogglePad","ToggleWheel","Copy","Tab",
   "Windows","None","None","Board",
-  "None","None","None","None","ScrollUp","ScrollDown","CaretLeft","CaretRight"};}
+  "None","None","None","None","ScrollDown","ScrollUp","CaretLeft","CaretRight"};}
  static readonly string[] slots={"A","B","C","Wheel"}, gestures={"single","double","triple","hold"};
  string[] bindings=Defaults();
  int speed=100,interval=620;
@@ -570,18 +570,60 @@ class OpenGrip:Form {
   if(testing){testInfo=delta>0?"滚轮   ·   向上":"滚轮   ·   向下";return;}
   if(secondWheel||paused||delta==0||ctrl||recording)return;
   IntPtr w=GetForegroundWindow();
-  if(TaskView(w)){
-   if(Vendor())return;
-   openingUntil=0;MoveSelection(w,delta+earlySteps);earlySteps=0;
-  }else if(openingUntil>watch.ElapsedMilliseconds){earlySteps=Math.Max(-960,Math.Min(960,earlySteps+delta));}
-  else CaretWheel(w,delta);
+  // In Task View only the low-level wheel path may issue arrows.
+  if(TaskView(w)||openingUntil>watch.ElapsedMilliseconds)return;
+  CaretWheel(w,delta);
+ }
+ MouseFilter viewFilter;
+ IntPtr viewHook,viewTarget,openingFrom;
+ static int ViewDelta(int delta){return Math.Max(-120,Math.Min(120,delta));}
+ bool CanRouteView(){return !secondWheel&&!paused&&!testing&&!ctrl&&!recording&&!Selecting;}
+ void StopViewWheel(){
+  if(viewHook!=IntPtr.Zero){UnhookWindowsHookEx(viewHook);viewHook=IntPtr.Zero;}
+  viewTarget=wheelWindow=openingFrom=IntPtr.Zero;
+  earlySteps=remainder=0;openingUntil=0;
+ }
+ void StartViewWheel(){
+  if(viewHook!=IntPtr.Zero)return;
+  CancelScroll();generation++;checkingEdit=false;queuedDelta=editRest=0;
+  if(viewFilter==null)viewFilter=FilterViewWheel;
+  viewHook=InstallMouseFilter(14,viewFilter,GetModuleHandle(null),0);
+ }
+ IntPtr FilterViewWheel(int code,IntPtr msg,IntPtr data){
+  // Never inject keys from the hook. Drain the signed deltas on the UI timer.
+  if(code>=0&&msg.ToInt32()==0x20a&&CanRouteView()){
+   IntPtr w=GetForegroundWindow();
+   bool opening=openingUntil>watch.ElapsedMilliseconds;
+   if((viewTarget!=IntPtr.Zero&&viewTarget==w)||(opening&&(w==openingFrom||TaskView(w)))){
+    int delta=Marshal.ReadInt16(data,10);
+    if(delta!=0){
+     // The controller sends +/-600 for a single detent. Cap per packet,
+     // before accumulation, so two consecutive notches still count twice.
+     delta=ViewDelta(delta);
+     earlySteps=Math.Max(-3840,Math.Min(3840,earlySteps+delta));
+     return new IntPtr(1);
+    }
+   }
+  }
+  return CallNextHookEx(viewHook,code,msg,data);
  }
  void CheckOpening(){
-  if(wheelWindow!=IntPtr.Zero&&GetForegroundWindow()!=wheelWindow){wheelWindow=IntPtr.Zero;remainder=0;}
-  if(openingUntil==0)return;
-  if(paused||testing||watch.ElapsedMilliseconds>openingUntil){openingUntil=0;earlySteps=0;return;}
+  if(!CanRouteView()){if(viewHook!=IntPtr.Zero||openingUntil!=0)StopViewWheel();return;}
   IntPtr w=GetForegroundWindow();
-  if(TaskView(w)){openingUntil=0;if(earlySteps!=0)MoveSelection(w,earlySteps);earlySteps=0;}
+  if(!TaskView(w)){
+   if(openingUntil>watch.ElapsedMilliseconds)return;
+   if(viewHook!=IntPtr.Zero||openingUntil!=0)StopViewWheel();
+   return;
+  }
+  if(viewTarget!=w){
+   if(viewTarget!=IntPtr.Zero)StopViewWheel();
+   if(Vendor()){StopViewWheel();return;}
+   StartViewWheel();viewTarget=w;openingUntil=0;openingFrom=IntPtr.Zero;
+  }
+  if(earlySteps!=0){
+   int delta=earlySteps;earlySteps=0;
+   if(!Vendor())MoveSelection(w,delta);
+  }
  }
  static readonly string[] padNames={"Pad.single","Pad.double","Pad.triple","Pad.hold","Pad.up","Pad.down","Pad.left","Pad.right"};
  static readonly string[] padLabels={"单击","双击","三击","长按","上滑","下滑","左滑","右滑"};
@@ -989,7 +1031,7 @@ class OpenGrip:Form {
    if(!selftest&&!PinPointer()){if(!paused&&!testing)Tip("无法安全固定指针，请检查 Esc 热键或其他程序的鼠标限制。");return;}
    secondPad=true;ResetPad();fx=fy=0;
   }
-  else{secondWheel=!secondWheel;remainder=0;earlySteps=0;openingUntil=0;generation++;checkingEdit=false;queuedDelta=editRest=0;until[3]=0;}
+  else{secondWheel=!secondWheel;StopViewWheel();generation++;checkingEdit=false;queuedDelta=editRest=0;until[3]=0;}
   RefreshModes();
   // Mode changes update the tray and settings without a notification.
  }
@@ -1032,11 +1074,14 @@ class OpenGrip:Form {
    case "Maximize":ShowWindowAsync(focus[k],IsZoomed(focus[k])?9:3);return;
    case "Windows":
     if(TaskView(focus[k])){ViewKey(focus[k],13);return;}
-    earlySteps=0;openingUntil=watch.ElapsedMilliseconds+850;
+    StopViewWheel();
+    if(CanRouteView()){
+     openingFrom=focus[k];openingUntil=watch.ElapsedMilliseconds+850;StartViewWheel();
+    }
     keybd_event(91,91,1,UIntPtr.Zero);keybd_event(9,15,0,UIntPtr.Zero);keybd_event(9,15,2,UIntPtr.Zero);keybd_event(91,91,3,UIntPtr.Zero);return;
   }
-  string[] names={"Enter","Backspace","Undo","Copy","Paste","Redo","Escape","Tab","Space","Left","Right","SelectAll","Cut","Find","Save","Home","End","Up","Down","Delete","NewTab","CloseTab","SwitchTab","Screenshot"};
-  string[] keys={"{ENTER}","{BACKSPACE}","^z","^c","^v","^y","{ESC}","{TAB}"," ","{LEFT}","{RIGHT}","^a","^x","^f","^s","{HOME}","{END}","{UP}","{DOWN}","{DELETE}","^t","^w","^{TAB}","{PRTSC}"};
+  string[] names={"Enter","ShiftEnter","Backspace","Undo","Copy","Paste","Redo","Escape","Tab","Space","Left","Right","SelectAll","Cut","Find","Save","Home","End","Up","Down","Delete","NewTab","CloseTab","SwitchTab","Screenshot"};
+  string[] keys={"{ENTER}","+{ENTER}","{BACKSPACE}","^z","^c","^v","^y","{ESC}","{TAB}"," ","{LEFT}","{RIGHT}","^a","^x","^f","^s","{HOME}","{END}","{UP}","{DOWN}","{DELETE}","^t","^w","^{TAB}","{PRTSC}"};
   int index=Array.IndexOf(names,action);if(index>=0)try{SendKeys.SendWait(keys[index]);if(action=="Paste")diag[12].Set();}catch{Tip("当前窗口无法接收按键");}
  }
  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
@@ -1345,6 +1390,10 @@ class OpenGrip:Form {
  }
  void ValidateBuild(){
   selftest=true;ReadConfig();Settings(true);
+  if(ViewDelta(600)!=120||ViewDelta(-600)!=-120||ViewDelta(60)!=60||ViewDelta(0)!=0)throw new Exception("Task View wheel");
+  if(Defaults()[20]!="ScrollDown"||Defaults()[21]!="ScrollUp")throw new Exception("natural scrolling");
+  int shiftEnter=Array.IndexOf(actions,"ShiftEnter");
+  if(shiftEnter<0||actions.Length!=captions.Length||captions[shiftEnter]!="换行（Shift+Enter）")throw new Exception("Shift+Enter");
   if(!File.Exists(config)&&string.Join(",",bindings)!=string.Join(",",Defaults()))throw new Exception("defaults");
   var form=(SharpForm)panel;form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.ShowInTaskbar=false;form.Show();form.Hide();form.Show();Application.DoEvents();
   DeviceView view=null;foreach(Control c in form.Controls)if(c is DeviceView)view=(DeviceView)c;
@@ -1489,7 +1538,7 @@ class OpenGrip:Form {
   tray.ContextMenuStrip=menu;tray.Visible=true;LoadBindings();
   glide.Tick+=delegate{ScrollFrame();};
   timer.Interval=25;timer.Tick+=delegate{Tick();};timer.Start();
-  Application.ThreadExit+=delegate{FreePointer();Release();glide.Dispose();tray.Dispose();};
+  Application.ThreadExit+=delegate{StopViewWheel();FreePointer();Release();glide.Dispose();tray.Dispose();};
  }
  [STAThread] static void Main(string[] args){
   if(args.Length==1&&(args[0]=="--codex"||args[0]=="--claude")){
@@ -1508,7 +1557,7 @@ class OpenGrip:Form {
     if(args.Length==0||args[0]=="--settings")app.Settings(false);
     if(args.Length>0&&args[0]=="--audio"){app.Settings(false);app.BeginInvoke((Action)delegate{app.panel.Show();((Button)app.panel.Controls["audioPage"]).PerformClick();});}
     if(args.Length>0&&args[0]=="--pad"){app.Settings(false);((Button)app.panel.Controls["padPage"]).PerformClick();}
-    try{Application.Run();}finally{app.FreePointer();}
+    try{Application.Run();}finally{app.StopViewWheel();app.FreePointer();}
    }
   }
  }
