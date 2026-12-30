@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Threading;
 [assembly:System.Reflection.AssemblyTitle("OpenGrip")]
 [assembly:System.Reflection.AssemblyProduct("OpenGrip")]
-[assembly:System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 class OpenGrip:Form {
  [StructLayout(LayoutKind.Sequential)] struct Device {public ushort page,usage;public uint flags;public IntPtr hwnd;}
  [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(Device[] d,uint count,uint size);
@@ -145,7 +145,7 @@ class OpenGrip:Form {
   return rows;
  }
  void ShowScan(System.Collections.Generic.List<Found> rows){
-  using(var f=new Form{Text="OpenGrip  ·  本机语音识别模型",StartPosition=FormStartPosition.CenterParent,Icon=Icon,BackColor=Color.White,MinimizeBox=false,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog}){
+  using(var f=new Form{Text="OpenGrip  ·  本机语音识别模型",StartPosition=FormStartPosition.CenterParent,Icon=Icon,BackColor=surface,ForeColor=ink,MinimizeBox=false,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog}){
    float z=((SharpForm)panel).zoom;f.Font=UiFont(10,false,z);f.ClientSize=new Size(Px(740,z),Px(425,z));
    var list=new ListView{View=View.Details,MultiSelect=false,FullRowSelect=true,HideSelection=false,HeaderStyle=ColumnHeaderStyle.Nonclickable,Bounds=Physical(new Rectangle(22,58,696,224),z),BorderStyle=BorderStyle.FixedSingle};
    list.Columns.Add("语音识别模型",Px(420,z));list.Columns.Add("本机状态",Px(240,z));
@@ -179,7 +179,7 @@ class OpenGrip:Form {
   modelBox=AudioField("本机识别模型",242,modelNames);
   languageBox=AudioField("识别语言",286,new string[0]);
   resultBox=AudioField("转写结果",330,new[]{"打开预览窗口","复制到剪贴板（覆盖原内容）"});
-  audioStatus=Lab("",414,377,350,34,10,true,teal);
+  audioStatus=Lab("",414,377,350,34,10,true,accent);
   var scan=Make("扫描本机模型",772,375,158,false);
   scan.Click+=delegate{
    scan.Enabled=false;scan.Text="扫描中…";
@@ -220,8 +220,8 @@ class OpenGrip:Form {
   string wav=Path.Combine(dir,"voice.wav"),txt=Path.Combine(dir,"out.txt"),req=Path.Combine(dir,"req.json");
   try{
    Directory.CreateDirectory(dir);
-   if(Audio("save vkrec \""+wav+"\"")!=0){Tip("录音保存失败");return;}
-  }catch{Tip("临时目录不可用");return;}finally{Audio("close vkrec");}
+   if(Audio("save vkrec \""+wav+"\"")!=0){Alert(5);Tip("录音保存失败");return;}
+  }catch{Alert(5);Tip("临时目录不可用");return;}finally{Audio("close vkrec");}
   int useModel=modelIndex;string lang=language;bool copy=copyResult;busy=true;Tip(modelNames[useModel]+" 正在本地转写");
   ThreadPool.QueueUserWorkItem(delegate{
    string result=null;
@@ -234,7 +234,7 @@ class OpenGrip:Form {
     using(var proc=Process.Start(a)){proc.WaitForExit();if(proc.ExitCode==0)result=File.ReadAllText(txt);}
    }catch{}finally{try{File.Delete(wav);File.Delete(txt);File.Delete(req);Directory.Delete(dir);}catch{}}
    try{BeginInvoke((Action)delegate{
-    busy=false;
+    busy=false;Alert(string.IsNullOrWhiteSpace(result)?5:4);
     if(string.IsNullOrWhiteSpace(result)){Tip("本地转写未返回文字，请检查默认麦克风及 Voice Hub");return;}
     if(copy)try{Clipboard.SetText(result.Trim());Tip("转写已复制");return;}catch{Tip("剪贴板不可用，改为预览");}
     var f=new Form{Text="本机转写 · 选中文字后 Ctrl+C 复制"};float scale=GetDpiForWindow(f.Handle)/96f;f.Size=new Size(Px(540,scale),Px(280,scale));
@@ -247,8 +247,8 @@ class OpenGrip:Form {
  void Voice(){
   if(local){
    if(busy){Tip("上一段还在识别");return;}
-   if(!ModelReady(modelIndex)){Tip("本机模型文件缺失，请检查音频模型设置");return;}
-   if(Audio("open new type waveaudio alias vkrec")!=0||Audio("record vkrec")!=0){Audio("close vkrec");Tip("无法开启默认录音设备");return;}
+   if(!ModelReady(modelIndex)){Alert(5);Tip("本机模型文件缺失，请检查音频模型设置");return;}
+   if(Audio("open new type waveaudio alias vkrec")!=0||Audio("record vkrec")!=0){Audio("close vkrec");Alert(5);Tip("无法开启默认录音设备");return;}
    recording=true;tray.Text="OpenGrip · 正在本机录音 · 松开按键 结束";return;
   }
   if(Process.GetProcessesByName("Weixin").Length==0){Tip("请启动微信或右键切换至本机识别");return;}
@@ -992,6 +992,7 @@ class OpenGrip:Form {
    }
    mouseDev=dev;
   }
+  if(moved||flags!=0)battery.ActionAt(DateTime.UtcNow);
   if((flags&0x0400)!=0)Wheel(Marshal.ReadInt16(b,offset+6));
   if((Marshal.ReadInt16(b,offset)&1)!=0)return;
   long now=watch.ElapsedMilliseconds;
@@ -1027,12 +1028,13 @@ class OpenGrip:Form {
  }
  void ToggleMode(bool pad){
   if(pad){
-   if(secondPad){UnlockPad();return;}
+   if(secondPad){UnlockPad();Alert(6);return;}
    if(!selftest&&!PinPointer()){if(!paused&&!testing)Tip("无法安全固定指针，请检查 Esc 热键或其他程序的鼠标限制。");return;}
    secondPad=true;ResetPad();fx=fy=0;
   }
   else{secondWheel=!secondWheel;StopViewWheel();generation++;checkingEdit=false;queuedDelta=editRest=0;until[3]=0;}
   RefreshModes();
+  Alert(pad?6:7);
   // Mode changes update the tray and settings without a notification.
  }
 
@@ -1082,7 +1084,7 @@ class OpenGrip:Form {
   }
   string[] names={"Enter","ShiftEnter","Backspace","Undo","Copy","Paste","Redo","Escape","Tab","Space","Left","Right","SelectAll","Cut","Find","Save","Home","End","Up","Down","Delete","NewTab","CloseTab","SwitchTab","Screenshot"};
   string[] keys={"{ENTER}","+{ENTER}","{BACKSPACE}","^z","^c","^v","^y","{ESC}","{TAB}"," ","{LEFT}","{RIGHT}","^a","^x","^f","^s","{HOME}","{END}","{UP}","{DOWN}","{DELETE}","^t","^w","^{TAB}","{PRTSC}"};
-  int index=Array.IndexOf(names,action);if(index>=0)try{SendKeys.SendWait(keys[index]);if(action=="Paste")diag[12].Set();}catch{Tip("当前窗口无法接收按键");}
+  int index=Array.IndexOf(names,action);if(index>=0)try{SendKeys.SendWait(keys[index]);if(action=="Enter")Alert(8);if(action=="Paste")diag[12].Set();}catch{Tip("当前窗口无法接收按键");}
  }
  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
  static int Px(int n,float scale){return (int)Math.Round(n*scale,MidpointRounding.AwayFromZero);}
@@ -1147,6 +1149,17 @@ class OpenGrip:Form {
  EventWaitHandle openSettings;
  static string openName=@"Local\VoiceKeySettings303A";
  static Color ink=Color.FromArgb(25,47,67),teal=Color.FromArgb(0,114,112);
+ static Color surface=Color.White,offFill=Color.FromArgb(213,228,230),hoverFill=Color.FromArgb(220,237,238),accent=teal;
+ static bool Dark(){
+  try{return (int)Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1)==0;}catch{return false;}
+ }
+ static void Theme(bool dark){
+  if(!dark)return;
+  surface=Color.FromArgb(24,32,40);mist=Color.FromArgb(34,46,56);
+  offFill=Color.FromArgb(59,78,91);hoverFill=Color.FromArgb(48,70,80);
+  ink=Color.FromArgb(236,243,246);muted=Color.FromArgb(183,202,213);accent=Color.FromArgb(103,221,200);
+ }
+
  Label TextAt(string text,int x,int y,int w,int h,bool bold){
   var a=new Label{Text=text,ForeColor=ink,AutoSize=false,TextAlign=ContentAlignment.MiddleLeft};
   if(bold)a.Font=new Font(panel.Font,FontStyle.Bold);
@@ -1167,7 +1180,7 @@ class OpenGrip:Form {
   Bitmap scene;
   public int selected=4;
   public Action<int> pick;
-  public DeviceView(){DoubleBuffered=true;Size=new Size(W,H);BackColor=Color.FromArgb(239,245,246);Cursor=Cursors.Hand;}
+  public DeviceView(){DoubleBuffered=true;Size=new Size(W,H);BackColor=mist;Cursor=Cursors.Hand;}
   // Original scalable diagram. No vendor mesh, textures or application files.
   static Bitmap Model(){
    var bmp=new Bitmap(W*S,H*S);
@@ -1234,7 +1247,7 @@ class OpenGrip:Form {
     var rect=new Rectangle(p.X-width/2,p.Y-16,width,32);
     using(var pen=new Pen(sel?teal:Color.FromArgb(109,133,145),1.5f))
     using(var path=Rounded(rect,16))
-    using(var brush=new SolidBrush(sel?teal:Color.White)){
+    using(var brush=new SolidBrush(sel?teal:surface)){
      if(i!=4){g.DrawLine(pen,p,anchors[i]);g.FillEllipse(pen.Brush,anchors[i].X-3,anchors[i].Y-3,6,6);}
      g.FillPath(brush,path);g.DrawPath(pen,path);
      var saved=g.Save();g.ResetTransform();rect=Physical(rect,scale);
@@ -1261,37 +1274,38 @@ class OpenGrip:Form {
   public bool primary;
   protected override void OnPaint(PaintEventArgs e){
    var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   g.Clear(BackColor);
    bool hover=ClientRectangle.Contains(PointToClient(Cursor.Position));
    using(var p=Rounded(new Rectangle(0,0,Width-1,Height-1),Math.Max(4,Height*8/36)))
-   using(var b=new SolidBrush(primary?(hover?Color.FromArgb(0,95,94):teal):(hover?Color.FromArgb(218,234,236):(BackColor==mist?Color.White:mist))))g.FillPath(b,p);
-   TextRenderer.DrawText(g,Text,Font,ClientRectangle,primary?Color.White:ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+   using(var b=new SolidBrush(primary?(hover?Color.FromArgb(0,95,94):teal):(hover&&Enabled?hoverFill:(BackColor==mist?surface:mist))))g.FillPath(b,p);
+   TextRenderer.DrawText(g,Text,Font,ClientRectangle,!Enabled?muted:primary?Color.White:ink,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
    if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-9,Height-9));
   }
  }
  Pill Make(string text,int x,int y,int w,bool filled){
-  var b=new Pill{Text=text,primary=filled,Cursor=Cursors.Hand,FlatStyle=FlatStyle.Flat,BackColor=Color.White};
+  var b=new Pill{Text=text,primary=filled,Cursor=Cursors.Hand,FlatStyle=FlatStyle.Flat,BackColor=surface};
   b.FlatAppearance.BorderSize=0;b.SetBounds(x,y,w,36);panel.Controls.Add(b);return b;
  }
  Label Lab(string text,int x,int y,int w,int h,float fs,bool bold,Color color){
   var a=TextAt(text,x,y,w,h,bold);a.Font=UiFont(fs,bold,1);a.ForeColor=color;return a;
  }
  StepCombo Choice(string name,int x,int y,int width,bool voice,bool pad){
-  var b=new StepCombo{Font=UiFont(10,false,1),DropDownStyle=ComboBoxStyle.DropDownList,IntegralHeight=false,DropDownHeight=290,AccessibleName=name,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(242,246,248),ForeColor=ink,Cursor=Cursors.Hand};
+  var b=new StepCombo{Font=UiFont(10,false,1),DropDownStyle=ComboBoxStyle.DropDownList,IntegralHeight=false,DropDownHeight=290,AccessibleName=name,FlatStyle=FlatStyle.Flat,BackColor=mist,ForeColor=ink,Cursor=Cursors.Hand};
   b.Items.AddRange(captions);if(voice)b.Items.AddRange(new string[]{"语音输入","按住选中"});if(pad)b.Items[0]="仅原生操作";
   b.SetBounds(x,y,width,31);panel.Controls.Add(b);return b;
  }
  TrackBar RateRow(string label,int y,bool pointer){
   Lab(label,414,y,130,32,10,true,ink);
-  var bar=new TrackBar{Minimum=pointer?50:25,Maximum=pointer?200:250,TickStyle=TickStyle.None,SmallChange=5,LargeChange=10,Value=100,BackColor=Color.White,AccessibleName=label,AutoSize=false};
+  var bar=new TrackBar{Minimum=pointer?50:25,Maximum=pointer?200:250,TickStyle=TickStyle.None,SmallChange=5,LargeChange=10,Value=100,BackColor=surface,AccessibleName=label,AutoSize=false};
   bar.SetBounds(547,y+2,244,30);panel.Controls.Add(bar);
-  var value=Lab("100%",802,y,64,32,10,true,teal);
+  var value=Lab("100%",802,y,64,32,10,true,accent);
   Make("重置",871,y-2,64,false).Click+=delegate{bar.Value=100;};
   bar.ValueChanged+=delegate{value.Text=bar.Value+"%";if(pointer){preview=bar.Value;fx=fy=0;}};
   return bar;
  }
  void Compatibility(){
   float z=((SharpForm)panel).zoom;
-  using(var f=new Form{Text="滑动兼容性",Icon=Icon,StartPosition=FormStartPosition.CenterParent,ShowInTaskbar=false,BackColor=Color.White,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+  using(var f=new Form{Text="滑动兼容性",Icon=Icon,StartPosition=FormStartPosition.CenterParent,ShowInTaskbar=false,BackColor=surface,ForeColor=ink,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
    f.Font=UiFont(10,false,z);f.ClientSize=new Size(Px(522,z),Px(374,z));
    var title=new Label{Text="左右滑动与按住选中",ForeColor=ink,Bounds=Physical(new Rectangle(24,18,450,26),z)};
    var mode=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="光标识别方式",Bounds=Physical(new Rectangle(24,49,474,34),z)};
@@ -1312,33 +1326,44 @@ class OpenGrip:Form {
  }
  void Settings(bool silent){
   if(panel!=null){panel.WindowState=FormWindowState.Normal;panel.Activate();return;}
-  panel=new SharpForm{Text="OpenGrip  ·  手柄设置",Icon=this.Icon,Font=UiFont(10,false,1),BackColor=Color.White,StartPosition=FormStartPosition.CenterScreen,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedSingle,AutoScaleMode=AutoScaleMode.None,ClientSize=new Size(974,642),AutoScroll=false};
+  panel=new SharpForm{Text="OpenGrip  ·  手柄设置",Icon=this.Icon,Font=UiFont(10,false,1),BackColor=surface,StartPosition=FormStartPosition.CenterScreen,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedSingle,AutoScaleMode=AutoScaleMode.None,ClientSize=new Size(974,642),AutoScroll=false};
   panel.Paint+=delegate(object sender,PaintEventArgs e){
    float scale=((SharpForm)sender).zoom;var offset=((Form)sender).AutoScrollPosition;e.Graphics.TranslateTransform(offset.X,offset.Y);e.Graphics.ScaleTransform(scale,scale);
    using(var b=new SolidBrush(mist))e.Graphics.FillRectangle(b,0,0,382,642);
-   using(var p=new Pen(Color.FromArgb(222,231,234)))e.Graphics.DrawLine(p,410,565,945,565);
+   using(var p=new Pen(Color.FromArgb(50,muted))){
+    e.Graphics.DrawLine(p,410,565,945,565);
+    if(buzzEnabled!=null&&buzzEnabled.Visible){
+     foreach(int y in new[]{125,200,343,452})e.Graphics.DrawLine(p,414,y,935,y);
+     foreach(int y in new[]{233,362,525})e.Graphics.DrawLine(p,28,y,354,y);
+    }
+   }
   };
-  Lab("OpenGrip",28,19,156,37,17,true,ink).BackColor=mist;
-  Lab("独立开发 · 非官方",184,22,187,32,10,false,muted).BackColor=mist;
+  Lab("OpenGrip",28,19,162,37,17,true,ink).BackColor=mist;
+  batteryButton=Make("电量  "+battery.Summary(DateTime.UtcNow),190,18,173,true);
+  batteryButton.BackColor=mist;batteryButton.Click+=delegate{PowerPage();};
+  int sidebar=panel.Controls.Count;
   padIndicator=Make("",19,470,171,false);wheelIndicator=Make("",194,470,169,false);
   padIndicator.BackColor=wheelIndicator.BackColor=mist;
   padIndicator.Click+=delegate{ToggleMode(true);};wheelIndicator.Click+=delegate{ToggleMode(false);};RefreshModes();
   var view=new DeviceView{Location=new Point(16,54)};panel.Controls.Add(view);
   var hint=Lab("四向手势固定鼠标，按 Esc 恢复移动",10,513,362,28,10,false,muted);hint.BackColor=mist;hint.TextAlign=ContentAlignment.MiddleCenter;
-  var test=new CheckBox{Text="试按检测",AutoSize=true,ForeColor=teal,BackColor=mist};test.Location=new Point(28,576);panel.Controls.Add(test);
+
+  var test=new CheckBox{Text="试按检测",AutoSize=true,ForeColor=accent,BackColor=mist};test.Location=new Point(28,576);panel.Controls.Add(test);
   status=Lab("仅检测映射，原生点击仍生效",28,604,345,25,9,false,muted);status.BackColor=mist;
   test.CheckedChanged+=delegate{if(test.Checked)UnlockPad();ClearPending();testing=test.Checked;CapturePointer();testInfo="请操作手柄";status.Text=testing?testInfo:"仅检测映射，原生点击仍生效";};
-  var tabs=new Pill[6];
-  string[] items={"A 键","B 键","C 键","滚轮","触摸板","音频模型"};
-  int[] positions={414,486,558,630,711,805},widths={65,65,65,74,87,130};
-  for(int j=0;j<6;j++)tabs[j]=Make(items[j],positions[j],24,widths[j],false);
+  int sidebarEnd=panel.Controls.Count;
+  var tabs=new Pill[7];
+  string[] items={"A 键","B 键","C 键","滚轮","触摸板","音频模型","震动提醒"};
+  int[] positions={414,474,534,594,662,743,841},widths={55,55,55,63,76,93,94};
+  for(int j=0;j<7;j++){tabs[j]=Make(items[j],positions[j],24,widths[j],false);tabs[j].AccessibleRole=AccessibleRole.PageTab;}
+  tabs[6].Name="vibrationPage";
   tabs[5].Name="audioPage";
   tabs[4].Name="padPage";
-  var heading=Lab("触摸板",412,78,510,40,17,true,ink);
+  var heading=Lab("触摸板",412,78,149,40,16,true,ink);
   var note=Lab("",414,119,530,28,9.5f,false,muted);
   int start=panel.Controls.Count;
-  Lab("按压",414,161,218,30,11,true,teal);
-  Lab("滑动",686,161,205,30,11,true,teal);
+  Lab("按压",414,161,218,30,11,true,accent);
+  Lab("滑动",686,161,205,30,11,true,accent);
   for(int i=0;i<8;i++){
    int x=414+i/4*270,y=203+i%4*42;
    Lab(padLabels[i],x,y,60,27,10,false,ink);
@@ -1358,38 +1383,67 @@ class OpenGrip:Form {
   for(int i=0;i<16;i++)choices[i]=Choice(items[i/4]+gestures[i%4],565,177+i%4*58,353,i%4==3,false);
   int headers=panel.Controls.Count;
   for(int j=0;j<4;j++)Lab(new[]{"单击","双击","三击","长按"}[j],416,175+j*58,115,32,11,true,ink);
-  Lab("三击等待",416,426,126,30,10,true,teal);
+  Lab("三击等待",416,426,126,30,10,true,accent);
   timeout=new NumericUpDown{Minimum=500,Maximum=900,Increment=20,AccessibleName="三击等待毫秒"};timeout.SetBounds(565,426,95,30);panel.Controls.Add(timeout);
   Lab("毫秒，所有实体键共用",671,424,255,30,10,false,muted);
   Lab("只有绑定三击的按键才会延迟执行双击。",416,477,510,33,10,false,muted);
   int audioBegin=panel.Controls.Count;BuildAudio();
+  int buzzBegin=panel.Controls.Count;BuildBuzz();
   int footer=panel.Controls.Count;var pageControls=new Control[footer];panel.Controls.CopyTo(pageControls,0);
   Action<int> choose=delegate(int n){
-   for(int i=0;i<6;i++){tabs[i].primary=i==n;tabs[i].Invalidate();}
-   view.selected=n;view.Invalidate();heading.Text=n==5?"本机音频模型":items[n];
-   note.Text=new[]{"拇指操作，长按可使用语音输入。","长按选中时，左右滑动或转动滚轮选字，松开保留选区。","中指操作，可分别设置退格、撤销和复制。","智能识别可选窗口、移光标和选列表。普通滚动只保留系统滚动。","四向模式锁定指针，左右移光标，上下滚动，Esc 解锁。","用于所有绑定了「语音输入」的长按操作，保存后生效。"}[n];
+   panel.SuspendLayout();note.Visible=n!=6;
+   for(int i=sidebar;i<sidebarEnd;i++)pageControls[i].Visible=n!=6;
+   for(int i=0;i<7;i++){tabs[i].primary=i==n;tabs[i].AccessibleDescription=i==n?"当前标签":"";tabs[i].Invalidate();}
+   buzzPageActive=n==6;view.selected=n;view.Invalidate();heading.Text=n==5?"本机音频模型":n==6?"提醒场景":items[n];
+   note.Text=new[]{"拇指操作，长按可使用语音输入。","长按选中时，左右滑动或转动滚轮选字，松开保留选区。","中指操作，可分别设置退格、撤销和复制。","智能识别可选窗口、移光标和选列表。普通滚动只保留系统滚动。","四向模式锁定指针，左右移光标，上下滚动，Esc 解锁。","用于所有绑定了「语音输入」的长按操作，保存后生效。","每个场景可单独设置，回车和微信语音仅反馈按键操作。"}[n];
    for(int i=start;i<end;i++)pageControls[i].Visible=n==4;
    for(int i=headers;i<audioBegin;i++)pageControls[i].Visible=n<4;
-   for(int i=audioBegin;i<footer;i++)pageControls[i].Visible=n==5;
+   for(int i=audioBegin;i<buzzBegin;i++)pageControls[i].Visible=n==5;
+   for(int i=buzzBegin;i<footer;i++)pageControls[i].Visible=n==6&&(!(pageControls[i] is Pill)||pageControls[i].Enabled);
+   if(n==6&&test.Checked)test.Checked=false;
    for(int i=0;i<16;i++)choices[i].Visible=i/4==n;
-   ResetPad();testInfo="等待手势";
+   ResetPad();testInfo="等待手势";panel.ResumeLayout(true);panel.Invalidate();
   };
   view.pick=choose;
-  for(int i=0;i<6;i++){int j=i;tabs[i].Click+=delegate{choose(j);};}
-  Make("全部恢复默认",414,584,122,false).Click+=delegate{Populate(Defaults(),100,620);pendingInertia=2;pendingSmooth=true;pendingPolicy=1;caretSlider.Value=scrollSlider.Value=100;padDistance.Value=220;padMode.Checked=false;AudioSelection(false,0,"auto",false);};
+  for(int i=0;i<7;i++){int j=i;tabs[i].Click+=delegate{choose(j);};}
+  Make("全部恢复默认",414,584,122,false).Click+=delegate{BuzzDefaults();Populate(Defaults(),100,620);pendingInertia=2;pendingSmooth=true;pendingPolicy=1;caretSlider.Value=scrollSlider.Value=100;padDistance.Value=220;padMode.Checked=false;AudioSelection(false,0,"auto",false);};
   var cancel=Make("取消",688,584,91,false);cancel.Click+=delegate{panel.Close();};panel.CancelButton=cancel;
+  string before=null;
+  Func<string> state=()=>string.Join(",",Selection())+"|"+slider.Value+"|"+timeout.Value+"|"+pendingInertia+"|"+pendingSmooth+"|"+pendingPolicy+"|"+caretSlider.Value+"|"+scrollSlider.Value+"|"+padDistance.Value+"|"+padMode.Checked+"|"+sourceBox.SelectedIndex+"|"+modelBox.SelectedIndex+"|"+languageBox.SelectedIndex+"|"+resultBox.SelectedIndex;
   Make("保存并应用",790,584,145,true).Click+=delegate{
-   try{SaveConfig(Selection(),slider.Value,(int)timeout.Value);panel.Close();Tip("设置已保存并应用");}
+   try{if(state()!=before||!File.Exists(config))SaveConfig(Selection(),slider.Value,(int)timeout.Value);SaveBuzz();panel.Close();Tip("设置已保存并应用");}
    catch(Exception e){MessageBox.Show(e.Message,"保存失败");}
   };
   panel.FormClosed+=delegate{preview=0;fx=fy=0;ClearPending();testing=false;panel=null;status=null;};
-  Populate(bindings,speed,interval);choose(4);
+  Populate(bindings,speed,interval);choose(4);before=state();
+  foreach(Control c in panel.Controls){
+   if(c is NumericUpDown||c is ComboBox){c.BackColor=mist;c.ForeColor=ink;}
+   if(c is CheckBox&&c!=buzzEnabled)c.ForeColor=ink;
+  }
   ((SharpForm)panel).verifyLayout=silent;
   ((SharpForm)panel).CaptureLayout();
   if(!silent){panel.Show();panel.Activate();}
  }
  void ValidateBuild(){
   selftest=true;ReadConfig();Settings(true);
+  var clock=DateTime.UtcNow;
+  var power=new PowerLog(Path.Combine(Application.StartupPath,"sample"));
+  power.Report(clock,3,101,0,0);
+  if(power.Fresh(clock))throw new Exception("invalid battery");
+  power.Report(clock,3,64,0,0);
+  if(power.recording||!power.Fresh(clock)||Directory.Exists(power.folder))throw new Exception("history default");
+  power.SetRecording(true);
+  if(!new PowerLog(power.folder).recording)throw new Exception("history persistence");
+  power.ActionAt(clock);power.Report(clock,3,63,0,0);
+  if(power.mode!="使用"||power.Fresh(clock.AddSeconds(6)))throw new Exception("battery freshness");
+  for(int n=1;n<=65;n++)power.Report(clock.AddSeconds(n),3,62,0,0);
+  if(power.mode!="待机")throw new Exception("idle");
+  power.Report(clock.AddSeconds(66),3,62,1,0);
+  if(power.mode!="接电"||power.failed)throw new Exception("USB");
+  power.SetRecording(false);
+  long revision=power.revision;
+  power.Report(clock.AddSeconds(67),3,61,0,0);power.Break();
+  if(power.revision!=revision||power.pct!=61||new PowerLog(power.folder).recording||!Directory.Exists(power.folder))throw new Exception("history off");
   if(ViewDelta(600)!=120||ViewDelta(-600)!=-120||ViewDelta(60)!=60||ViewDelta(0)!=0)throw new Exception("Task View wheel");
   if(Defaults()[20]!="ScrollDown"||Defaults()[21]!="ScrollUp")throw new Exception("natural scrolling");
   int shiftEnter=Array.IndexOf(actions,"ShiftEnter");
@@ -1404,7 +1458,7 @@ class OpenGrip:Form {
    foreach(int dpi in new[]{96,120,144,192,144}){
     form.Adapt(dpi);float z=dpi/96f;
     if(form.ClientSize!=new Size(Px(974,z),Px(642,z)))throw new Exception("client size "+form.ClientSize);
-    for(int page=0;page<6;page++){
+    for(int page=0;page<7;page++){
      view.pick(page);form.Refresh();
      foreach(Control c in form.Controls){
       if(!c.Visible)continue;
@@ -1414,11 +1468,12 @@ class OpenGrip:Form {
        if(m.Width>c.Width||m.Height>c.Height)log.WriteLine("overflow "+dpi+" "+page+" "+c.Text+" "+m+" "+c.Size);
       }
      }
-     if(padBoxes[0].Visible!=(page==4)||timeout.Visible!=(page<4)||sourceBox.Visible!=(page==5))throw new Exception("visibility page="+page+" panel="+form.Visible+" pad="+padBoxes[0].Visible+" time="+timeout.Visible+" audio="+sourceBox.Visible);
-     if(dpi==144&&(page==0||page==4||page==5))using(var pic=new Bitmap(form.Width,form.Height)){
+     if(padBoxes[0].Visible!=(page==4)||timeout.Visible!=(page<4)||sourceBox.Visible!=(page==5)||buzzPick[0].Visible!=(page==6)||view.Visible==(page==6))throw new Exception("visibility page="+page+" panel="+form.Visible+" pad="+padBoxes[0].Visible+" time="+timeout.Visible+" audio="+sourceBox.Visible);
+     for(int k=0;k<12;k++)if(previewBuzz[k].Visible!=(page==6&&buzzPick[k].value!=0))throw new Exception("preview visibility");
+     if((dpi==96||dpi==144)&&(page==0||page==4||page==5||page==6))using(var pic=new Bitmap(form.Width,form.Height)){
       var invisible=new System.Collections.Generic.Dictionary<Control,Point>();
       foreach(Control c in form.Controls)if(!c.Visible){invisible.Add(c,c.Location);c.Location=new Point(-4000,-4000);}
-      form.DrawToBitmap(pic,new Rectangle(0,0,pic.Width,pic.Height));pic.Save(Path.Combine(dir,"page"+page+".png"));foreach(var pair in invisible)pair.Key.Location=pair.Value;
+      form.DrawToBitmap(pic,new Rectangle(0,0,pic.Width,pic.Height));pic.Save(Path.Combine(dir,"page"+page+"-"+dpi+".png"));foreach(var pair in invisible)pair.Key.Location=pair.Value;
      }
     }
     int j=0;foreach(Point q in new[]{new Point(306,48),new Point(77,22),new Point(23,138),new Point(315,163),new Point(203,199)}){
@@ -1431,10 +1486,375 @@ class OpenGrip:Form {
   SaveConfig(Selection(),slider.Value,(int)timeout.Value);
   ReadConfig();
   if(string.Join(",",Selection())!=string.Join(",",bindings))throw new Exception("round trip");
+  if(buzzOn)throw new Exception("automatic vibration default");
+  foreach(int v in new[]{1,2,3,0}){
+   buzzPick[2].Choose(v);
+   if(previewBuzz[2].Visible!=(v!=0))throw new Exception("preview toggle");
+  }
+  buzzPick[2].Choose(1);buzzLimit.Value=30;SaveBuzz();
+  buzzStyle[2]=0;lowLevel=20;ReadBuzz();
+  if(buzzStyle[2]!=1||lowLevel!=30)throw new Exception("vibration settings");
   panel.Dispose();
  }
 
+ // Passive receiver telemetry. Do not query or wake the handheld.
+ class PowerLog {
+  public readonly string folder;
+  public long revision;
+  public int pct=-1,usb=-1;
+  public DateTime last,heartbeat,activity,firstAction;
+  public bool live,failed;
+  public string mode="";
+  DateTime begin;
+  int start;
+  public bool recording {get;private set;}
+  string preference;
+  public PowerLog(string dir){
+   folder=dir;preference=Path.Combine(Path.GetDirectoryName(dir),"battery.ini");
+   try{recording=File.Exists(preference)&&File.ReadAllText(preference).Trim()=="History=1";}catch{recording=false;}
+  }
+  public void SetRecording(bool on){
+   if(recording==on)return;
+   string tmp=preference+"."+Guid.NewGuid().ToString("N")+".tmp";
+   File.WriteAllText(tmp,on?"History=1":"History=0");
+   if(File.Exists(preference))File.Replace(tmp,preference,null);else File.Move(tmp,preference);
+   if(recording)Flush();
+   recording=on;mode="";firstAction=default(DateTime);revision++;
+  }
+  public void ActionAt(DateTime now){
+   if(firstAction==default(DateTime))firstAction=now;
+   activity=now;
+  }
+  public bool Fresh(DateTime now){return live&&(now-last).TotalSeconds<4;}
+  public string Summary(DateTime now){
+   if(pct<0)return "等待读数";
+   return (Fresh(now)?"":"上次 ")+pct+"%"+(Fresh(now)&&usb==1?" · 接电":"");
+  }
+  public string FileFor(DateTime utc){return Path.Combine(folder,utc.ToLocalTime().ToString("yyyy-MM-dd")+".csv");}
+  void Write(DateTime a,DateTime b,string kind,int from,int to){
+   if(!recording||a>b||kind=="")return;
+   try{
+    Directory.CreateDirectory(folder);
+    string f=FileFor(b);
+    bool header=!File.Exists(f);
+    using(var sw=new StreamWriter(f,true,new UTF8Encoding(true))){
+     if(header)sw.WriteLine("开始时间,结束时间,状态,起始电量%,结束电量%,时长秒,净下降百分点");
+     sw.WriteLine("{0},{1},{2},{3},{4},{5},{6}",a.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),b.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),kind,from,to,(long)Math.Round((b-a).TotalSeconds),from-to);
+    }
+    failed=false;revision++;
+   }catch{failed=true;}
+  }
+  public void Flush(){
+   if(recording&&mode!=""&&last>begin){Write(begin,last,mode,start,pct);begin=last;start=pct;}
+  }
+  public void Break(){
+   Flush();live=false;mode="";heartbeat=activity=firstAction=default(DateTime);
+  }
+  public void Report(DateTime now,int status,int level,int cable,int age){
+   double dt=(now-heartbeat).TotalSeconds;
+   if(heartbeat!=default(DateTime)&&(dt<0||dt>5))Break();
+   heartbeat=now;
+   if(status!=3||age>1500||level>100||level<0||cable<0||cable>1){live=false;return;}
+   double gap=(now-last).TotalSeconds;
+   bool freshStart=mode=="";
+   string next=cable==1?"接电":(now-activity).TotalSeconds<60?"使用":"待机";
+   if(!recording){
+    mode=next;usb=cable;live=true;last=now;pct=level;return;
+   }
+   if(!freshStart){
+    if(usb!=cable||gap>4){
+     Flush();
+     bool quiet=firstAction==default(DateTime)||(now-firstAction).TotalSeconds<=3;
+     string kind=usb!=cable?"插拔过渡":gap>=120&&quiet&&usb==0&&level<=pct?"待机估算":"读数间隔";
+     Write(last,now,kind,pct,level);
+     freshStart=true;
+    }else if(mode!=next){
+     Flush();begin=last;start=pct;
+    }
+   }
+   if(freshStart){begin=now;start=level;Write(now,now,next,level,level);}
+   firstAction=default(DateTime);mode=next;usb=cable;live=true;last=now;pct=level;
+   if(level!=start||(now-begin).TotalSeconds>=60)Flush();
+  }
+ }
+ readonly PowerLog battery=new PowerLog(Path.Combine(Application.StartupPath,"BatteryHistory"));
+ ToolStripMenuItem batteryMenu;
+ Pill batteryButton;
+ long powerNext;
+ Form powerForm;
+ Label powerHead,powerHint;
+ Label[] powerStats=new Label[3];
+ ListView powerRows;
+ string powerStamp;
+ void PowerTick(){
+  if(watch.ElapsedMilliseconds<powerNext)return;
+  powerNext=watch.ElapsedMilliseconds+1000;
+  DateTime now=DateTime.UtcNow;
+  string s=battery.Summary(now);
+  if(batteryMenu!=null&&batteryMenu.Text!="电量与耗电记录    "+s)batteryMenu.Text="电量与耗电记录    "+s;
+  if(batteryButton!=null&&!batteryButton.IsDisposed&&batteryButton.Text!="电量  "+s)batteryButton.Text="电量  "+s;
+  if(powerForm==null||powerForm.IsDisposed)return;
+  powerHead.Text=s+"   "+(battery.Fresh(now)?(battery.usb==0?battery.mode+"中":""):"暂无实时数据");
+  powerHint.Text=battery.failed?"记录写入失败，请检查目录权限":battery.pct<0?"请唤醒手柄，等待新读数":"上次有效读数  "+battery.last.ToLocalTime().ToString("MM-dd HH:mm:ss");
+  string stamp=battery.revision.ToString()+now.Date.Ticks;
+  if(stamp!=powerStamp){powerStamp=stamp;LoadPowerRows();}
+ }
+ static string PowerDuration(long sec){return sec<60?sec+" 秒":(sec/3600>0?sec/3600+" 小时 ":"")+(sec/60%60)+" 分";}
+ void LoadPowerRows(){
+  long[] seconds=new long[3];int[] drop=new int[3];
+  var rows=new System.Collections.Generic.List<ListViewItem>();
+  try{
+   for(int day=0;day<7;day++){
+    var file=battery.FileFor(DateTime.Today.AddDays(-day).AddHours(12).ToUniversalTime());
+    if(!File.Exists(file))continue;
+    string[] lines=File.ReadAllLines(file);
+    for(int i=lines.Length-1;i>=1;i--){
+     string[] p=lines[i].Split(',');long duration;int delta;
+     if(p.Length!=7||p[1].Length<19||!long.TryParse(p[5],out duration)||!int.TryParse(p[6],out delta))continue;
+     int k=p[2]=="使用"?0:p[2]=="待机"?1:p[2]=="待机估算"?2:-1;
+     if(k>=0&&duration>0){seconds[k]+=duration;drop[k]+=delta;}
+     if(rows.Count<150)rows.Add(new ListViewItem(new[]{p[1].Substring(5,14),p[2],p[3]+"% → "+p[4]+"%",duration==0?"起点":PowerDuration(duration)}));
+    }
+   }
+   powerRows.BeginUpdate();
+   try{powerRows.Items.Clear();powerRows.Items.AddRange(rows.ToArray());}finally{powerRows.EndUpdate();}
+   for(int k=0;k<3;k++){
+    string rate=seconds[k]<1800?"不足 30 分钟":drop[k]<=0?"未测到净下降":(drop[k]*3600.0/seconds[k]).ToString("0.00")+" 点 / 小时";
+    powerStats[k].Text=new[]{"使用","待机","待机估算"}[k]+"   "+PowerDuration(seconds[k])+"\n"+(seconds[k]==0?"等待样本":(drop[k]<0?"回升 ":"净降 ")+Math.Abs(drop[k])+" 点  ·  "+rate);
+   }
+  }catch{powerHint.Text="读取记录失败，请检查 CSV 文件";}
+ }
+
+ void PowerPage(){
+  if(powerForm!=null&&!powerForm.IsDisposed){powerForm.WindowState=FormWindowState.Normal;powerForm.Activate();return;}
+  var f=powerForm=new Form{Text="OpenGrip  ·  电量与耗电记录",Icon=Icon,BackColor=surface,ForeColor=ink,StartPosition=FormStartPosition.CenterScreen,AutoScaleMode=AutoScaleMode.None,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog,AutoScroll=true};
+  float z=GetDpiForWindow(f.Handle)/96f;
+  f.Font=UiFont(10,false,z);f.ClientSize=new Size(Px(800,z),Px(572,z));
+  Func<string,int,int,int,int,bool,Label> label=(t,x,y,w,h,b)=>{
+   var l=new Label{Text=t,Bounds=Physical(new Rectangle(x,y,w,h),z),ForeColor=b?ink:muted,Font=UiFont(10,b,z),TextAlign=ContentAlignment.MiddleLeft};
+   f.Controls.Add(l);return l;
+  };
+  powerHead=label("",24,12,430,45,true);powerHead.Font=UiFont(17,true,z);powerHead.ForeColor=accent;
+  powerHint=label("",446,18,330,32,false);powerHint.TextAlign=ContentAlignment.MiddleRight;
+  label("近 7 天  ·  放电统计",24,66,350,25,true);
+  var historySwitch=new CheckBox{Text="记录耗电历史",Checked=battery.recording,Cursor=Cursors.Hand,ForeColor=ink,BackColor=surface,Bounds=Physical(new Rectangle(424,60,184,33),z)};
+  historySwitch.CheckedChanged+=delegate{
+   try{battery.SetRecording(historySwitch.Checked);powerNext=0;PowerTick();}
+   catch(Exception err){historySwitch.Checked=battery.recording;MessageBox.Show(f,err.Message,"无法保存记录开关");}
+  };
+  f.Controls.Add(historySwitch);
+  var open=new Pill{Text="打开记录文件夹",BackColor=surface,primary=true,Bounds=Physical(new Rectangle(613,60,163,33),z),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+  open.FlatAppearance.BorderSize=0;open.Click+=delegate{try{Directory.CreateDirectory(battery.folder);Process.Start(new ProcessStartInfo(battery.folder){UseShellExecute=true});}catch{powerHint.Text="无法打开记录目录";}};f.Controls.Add(open);
+  for(int k=0;k<3;k++){
+   var l=powerStats[k]=label("",24+k*254,104,244,73,false);l.Padding=new Padding(Px(9,z),0,0,0);l.BackColor=mist;l.ForeColor=ink;l.Font=UiFont(9.3f,false,z);
+  }
+  powerRows=new ListView{BackColor=surface,View=View.Details,FullRowSelect=true,HeaderStyle=ColumnHeaderStyle.Nonclickable,BorderStyle=BorderStyle.FixedSingle,Bounds=Physical(new Rectangle(24,191,752,251),z),ForeColor=ink};
+  powerRows.Columns.Add("结束时间",Px(190,z));powerRows.Columns.Add("状态",Px(145,z));powerRows.Columns.Add("电量变化",Px(185,z));powerRows.Columns.Add("时长",Px(189,z));f.Controls.Add(powerRows);
+  label("手柄操作后 60 秒内计为使用，之后计为待机。接电和插拔过渡不计入放电。",24,452,750,28,false);
+  label("静置时若读数中断至少 2 分钟，恢复后按前后电量估算，单独列出。待机不代表硬件已休眠。",24,480,754,28,false);
+  label("开关立即生效。关闭后保留历史，实时电量和低电量提醒仍可用。1 点 = 1 个电量百分点。",24,508,756,44,false);
+  var area=Screen.FromHandle(f.Handle).WorkingArea;
+  if(f.Height>area.Height||f.Width>area.Width)f.Size=new Size(Math.Min(f.Width,area.Width),Math.Min(f.Height,area.Height));
+  f.FormClosed+=delegate{powerForm=null;};
+  powerStamp=null;powerNext=0;PowerTick();f.Show();
+ }
+
+
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,EntryPoint="CreateFileW")]
+ static extern Microsoft.Win32.SafeHandles.SafeFileHandle OpenMotor(string path,uint access,uint share,IntPtr sec,uint mode,uint attrs,IntPtr template);
+ static string MotorPath(IntPtr dev){
+  var s=new StringBuilder(1024);uint n=1024;
+  if(GetRawInputDeviceInfo(dev,0x20000007,s,ref n)==uint.MaxValue)return null;
+  string path=s.ToString();
+  return path.ToUpperInvariant().Contains(@"HID#VID_303A&PID_8001&MI_02&COL03#")?path:null;
+ }
+ static void MotorPulse(string path,int ms,int seq){
+  if(path==null||ms<40||ms>450)throw new ArgumentException();
+  var r=new byte[19]{3,2,5,4,2,(byte)seq,(byte)(seq>>8),0,2,0,(byte)ms,(byte)(ms>>8),0,0,0,0,0,0,0};
+  using(var h=OpenMotor(path,0x40000000,3,IntPtr.Zero,3,0,IntPtr.Zero)){
+   if(h.IsInvalid)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+   using(var stream=new FileStream(h,FileAccess.Write,19,false)){stream.Write(r,0,19);stream.Flush();}
+  }
+ }
+ readonly string[] buzzNames={"Codex 本轮结束","Claude 本轮结束","语音键开始","语音键松开","本机转写成功","本机转写失败","切换触摸板模式","切换滚轮模式","触发回车／发送","电量偏低","接入充电线","拔下充电线"};
+ readonly string[] buzzKeys={"Codex","Claude","VoiceStart","VoiceEnd","LocalOK","LocalFail","Pad","Wheel","Enter","Low","Plug","Unplug"};
+
+ static readonly int[] lengths={0,90,180,350};
+ int[] buzzStyle={2,2,0,0,0,0,0,0,0,3,0,0};
+ bool buzzOn,lowSent;
+ int lowLevel=20,lastCable=-1,sequence=Environment.TickCount&32767;
+ string buzzFile=Path.Combine(Application.StartupPath,"vibration.ini"),motorDevice;
+ IntPtr motorHandle;
+ long lastBuzz=-5000,ackAt;
+ int inFlight,waitingSeq;
+ Label buzzMessage;
+
+ void ReadBuzz(){
+  if(!File.Exists(buzzFile))return;
+  try{
+   foreach(string row in File.ReadAllLines(buzzFile)){
+    var a=row.Split('=');int v;
+    if(a.Length!=2||!int.TryParse(a[1],out v))continue;
+    int i=Array.IndexOf(buzzKeys,a[0]);
+    if(i>=0&&v>=0&&v<lengths.Length)buzzStyle[i]=v;
+    if(a[0]=="Enabled")buzzOn=v==1;
+    if(a[0]=="LowPercent"&&v>=5&&v<=50)lowLevel=v;
+   }
+  }catch{buzzOn=false;}
+ }
+ void BuzzStatus(string s){if(buzzMessage!=null&&!buzzMessage.IsDisposed)buzzMessage.Text=s;}
+ void Alert(int slot){
+  if(buzzOn&&!testing&&!paused&&!selftest&&buzzStyle[slot]!=0)Pulse(buzzStyle[slot],false);
+ }
+ void Pulse(int style,bool manual){
+  if(style<=0||style>=lengths.Length){if(manual)BuzzStatus("请先选一种震动时长。");return;}
+  if(paused||testing||selftest){if(manual)BuzzStatus("请先恢复映射并关闭试按检测。");return;}
+  if(motorDevice==null||!battery.Fresh(DateTime.UtcNow)){if(manual)BuzzStatus("请滑动手柄唤醒，等一秒再试。");return;}
+  if(watch.ElapsedMilliseconds-lastBuzz<350||Interlocked.CompareExchange(ref inFlight,1,0)!=0){if(manual)BuzzStatus("请稍等片刻再试。");return;}
+  string path=motorDevice;int ms=lengths[style];int id=sequence=sequence%65535+1;
+  lastBuzz=watch.ElapsedMilliseconds;waitingSeq=id;ackAt=lastBuzz;
+  if(manual)BuzzStatus("正在试震…");
+  ThreadPool.QueueUserWorkItem(delegate{
+   string error=null;
+   try{if(Vendor())error="请退出原厂软件后再试。";else MotorPulse(path,ms,id);}
+   catch(Exception e){error="无法发送："+e.Message;}
+   finally{Interlocked.Exchange(ref inFlight,0);}
+   try{BeginInvoke((Action)delegate{
+    if(waitingSeq!=id)return;
+    if(error!=null){waitingSeq=0;BuzzStatus(error);}
+    else if(manual)BuzzStatus("已发送 "+ms+" 毫秒短时震动，请以实际手感为准。");
+   });}catch{}
+  });
+ }
+ void PowerAlerts(){
+  if(!battery.Fresh(DateTime.UtcNow))return;
+  int c=battery.usb;
+  if(battery.pct>=lowLevel+3)lowSent=false;
+  bool change=lastCable>=0&&lastCable!=c;
+  lastCable=c;
+  if(c==0&&battery.pct<=lowLevel&&!lowSent&&buzzOn&&buzzStyle[9]!=0&&!testing&&!paused){
+   lowSent=true;Alert(9);return;
+  }
+  if(change)Alert(c==1?10:11);
+ }
+ class DurationPicker:Control{
+  public int value;
+  public Action changed;
+  int hot=-1;
+  static readonly string[] names={"关闭","短震","中震","长震"};
+  public DurationPicker(){DoubleBuffered=true;TabStop=true;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.Slider;SetStyle(ControlStyles.Selectable,true);}
+  public void Choose(int v){
+   value=Math.Min(3,Math.Max(0,v));AccessibleDescription=names[value];Invalidate();if(changed!=null)changed();
+  }
+  protected override bool IsInputKey(Keys k){return k==Keys.Left||k==Keys.Right||base.IsInputKey(k);}
+  protected override void OnKeyDown(KeyEventArgs e){
+   if(e.KeyCode==Keys.Left||e.KeyCode==Keys.Right){Choose(value+(e.KeyCode==Keys.Left?-1:1));e.Handled=true;}
+   else base.OnKeyDown(e);
+  }
+  protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Left){Focus();Choose(e.X*4/Width);}base.OnMouseDown(e);}
+  protected override void OnMouseMove(MouseEventArgs e){int h=e.X*4/Width;if(h!=hot){hot=h;Invalidate();}base.OnMouseMove(e);}
+  protected override void OnMouseLeave(EventArgs e){hot=-1;Invalidate();base.OnMouseLeave(e);}
+  protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}
+  protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
+  protected override void OnPaint(PaintEventArgs e){
+   var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   for(int i=0;i<4;i++){
+    bool on=value==i;
+    Rectangle a=new Rectangle(i*Width/4,0,(i+1)*Width/4-i*Width/4-1,Height-1);
+    if(i==hot)using(var bg=Rounded(a,Height/5))using(var paint=new SolidBrush(mist))g.FillPath(paint,bg);
+    float d=Height*.55f,x=a.X+(a.Width-d)*.5f,y=(Height-d)*.5f;
+    Color col=on?(i==0?muted:teal):i==hot?accent:Color.FromArgb(134,154,161);
+    using(var pen=new Pen(col,Math.Max(1f,Height*.04f)))g.DrawEllipse(pen,x,y,d,d);
+    if(on){
+     using(var br=new SolidBrush(col))g.FillEllipse(br,x,y,d,d);
+     using(var br=new SolidBrush(Color.White))g.FillEllipse(br,x+.31f*d,y+.31f*d,d*.38f,d*.38f);
+    }
+    if(on&&Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(a,-3,-3));
+   }
+  }
+ }
+ DurationPicker[] buzzPick;
+ class AutoToggle:CheckBox{
+  protected override void OnPaint(PaintEventArgs e){
+   var g=e.Graphics;g.Clear(mist);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   int h=Height*3/5,w=h*2,x=Width-w-3,y=(Height-h)/2;
+   using(var path=Rounded(new Rectangle(x,y,w,h),h/2))using(var br=new SolidBrush(Checked?teal:Color.FromArgb(110,129,140)))g.FillPath(br,path);
+   int p=Math.Max(2,h/8);g.FillEllipse(Brushes.White,x+(Checked?w-h:0)+p,y+p,h-2*p,h-2*p);
+   TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,x-4,Height),ink,TextFormatFlags.Left|TextFormatFlags.VerticalCenter);
+   if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(0,0,Width-1,Height-1),ink,mist);
+  }
+ }
+ CheckBox buzzEnabled;
+ NumericUpDown buzzLimit;
+ Label buzzCount;
+ bool buzzPageActive; Pill[] previewBuzz;
+ void VibrationPage(){
+  Settings(false);((Button)panel.Controls["vibrationPage"]).PerformClick();
+ }
+ void UpdateBuzzUI(){
+  int count=0;
+  for(int i=0;i<buzzPick.Length;i++){
+   bool active=buzzPick[i].value>0;if(active)count++;
+   previewBuzz[i].Enabled=active;previewBuzz[i].Visible=active&&buzzPageActive;
+  }
+  buzzCount.Text="已选 "+count+" 个场景，"+(buzzEnabled.Checked?"保存后自动提醒。":"自动震动已关闭。");
+  buzzEnabled.Text="启用自动震动";buzzEnabled.BackColor=mist;buzzEnabled.Invalidate();
+ }
+ void BuildBuzz(){buzzPageActive=false;
+  Action<string,int,int,bool> side=(s,y,size,b)=>{Lab(s,28,y,334,29,size,b,b?ink:muted).BackColor=mist;};
+  side("震动提醒",88,15,true);
+  buzzEnabled=new AutoToggle{Appearance=Appearance.Button,TextAlign=ContentAlignment.MiddleCenter,FlatStyle=FlatStyle.Flat,Font=UiFont(11,true,1),Checked=buzzOn,AccessibleName="启用自动震动",Cursor=Cursors.Hand,Bounds=new Rectangle(28,138,326,45)};
+  buzzEnabled.FlatAppearance.BorderSize=0;panel.Controls.Add(buzzEnabled);
+  buzzCount=Lab("",28,191,330,28,10,false,muted);buzzCount.BackColor=mist;
+  side("低电量阈值",253,12,true);
+  buzzLimit=new NumericUpDown{Minimum=5,Maximum=50,Increment=5,Value=lowLevel,AccessibleName="低电量百分比",Bounds=new Rectangle(230,253,86,30),BackColor=surface,ForeColor=ink};
+  panel.Controls.Add(buzzLimit);Lab("%",327,252,38,29,11,false,ink).BackColor=mist;
+  side("放电至阈值时只提醒一次。电量回升到",293,10,false);
+  side("比阈值高 3 个百分点后，才会再次提醒。",318,10,false);
+  side("试震",380,12,true);
+  side("关闭自动震动时也能试震。",417,10,false);
+  side("手柄休眠时，先滑动唤醒再试。",446,10,false);
+  side("语音键和回车键只反馈按键操作。",475,10,false);
+  buzzMessage=Lab("选中时长后，点击该行的「试震」。",28,538,328,75,10,true,accent);
+  buzzMessage.BackColor=mist;buzzMessage.AutoEllipsis=true;
+  for(int col=0;col<4;col++){
+   var lbl=Lab(new[]{"关闭","短震","中震","长震"}[col],562+col*76,75,74,24,10,true,ink);
+   lbl.TextAlign=ContentAlignment.MiddleCenter;
+   var ms=Lab(new[]{"不提醒","90 ms","180 ms","350 ms"}[col],562+col*76,99,74,22,9,false,muted);
+   ms.TextAlign=ContentAlignment.MiddleCenter;
+  }
+  buzzPick=new DurationPicker[12];previewBuzz=new Pill[12];
+  for(int i=0;i<12;i++){
+   int row=i,y=132+i*34+(i>=2?7:0)+(i>=6?7:0)+(i>=9?7:0);
+   Lab(buzzNames[i],414,y,147,28,10,false,ink);
+   var a=buzzPick[i]=new DurationPicker{Bounds=new Rectangle(562,y,302,28),Font=UiFont(9.5f,false,1),AccessibleName=buzzNames[i],BackColor=surface};
+   panel.Controls.Add(a);a.Choose(buzzStyle[i]);a.changed=UpdateBuzzUI;
+   var p=previewBuzz[i]=Make("试震",874,y,61,false);p.Height=28;p.Font=UiFont(9.5f,false,1);p.AccessibleName=buzzNames[i]+"试震";
+   p.Click+=delegate{Pulse(buzzPick[row].value,true);};
+  }
+  buzzEnabled.CheckedChanged+=delegate{UpdateBuzzUI();};UpdateBuzzUI();
+ }
+ void BuzzDefaults(){
+  int[] d={2,2,0,0,0,0,0,0,0,3,0,0};
+  buzzEnabled.Checked=false;buzzLimit.Value=20;
+  for(int i=0;i<12;i++)buzzPick[i].Choose(d[i]);
+ }
+ void SaveBuzz(){
+  bool dirty=buzzOn!=buzzEnabled.Checked||lowLevel!=(int)buzzLimit.Value;
+  for(int i=0;i<12;i++)dirty|=buzzStyle[i]!=buzzPick[i].value;
+  if(!dirty)return;
+  var rows=new System.Collections.Generic.List<string>();
+  rows.Add("Enabled="+(buzzEnabled.Checked?1:0));rows.Add("LowPercent="+(int)buzzLimit.Value);
+  for(int i=0;i<12;i++)rows.Add(buzzKeys[i]+"="+buzzPick[i].value);
+  var tmp=buzzFile+"."+Guid.NewGuid().ToString("N")+".tmp";
+  File.WriteAllLines(tmp,rows.ToArray());
+  if(File.Exists(buzzFile))File.Replace(tmp,buzzFile,null);else File.Move(tmp,buzzFile);
+  if(lowLevel!=(int)buzzLimit.Value)lowSent=false;
+  ReadBuzz();
+ }
+
  void Tick(){
+  PowerTick();
   CheckPointer();ObservePointer();FlushClicks(watch.ElapsedMilliseconds);
   if(Selecting&&!MatchSelection())StopSelect();
   PadTick(watch.ElapsedMilliseconds);CheckOpening();
@@ -1444,7 +1864,7 @@ class OpenGrip:Form {
 
   for(int i=0;i<2;i++)if(events[i].WaitOne(0)){
    string t=DateTime.Now.ToString("HH:mm:ss")+"  "+apps[i]+" 本轮已结束";
-   history.Insert(0,t);if(history.Count>30)history.RemoveAt(30);Tip(t);System.Media.SystemSounds.Asterisk.Play();diag[10+i].Set();
+   Alert(i);history.Insert(0,t);if(history.Count>30)history.RemoveAt(30);Tip(t);System.Media.SystemSounds.Asterisk.Play();diag[10+i].Set();
   }
   if(held!=IntPtr.Zero&&(DateTime.UtcNow-since).TotalSeconds>120){Release();Tip("已超时释放");return;}
 
@@ -1464,6 +1884,14 @@ class OpenGrip:Form {
    if(Marshal.ReadInt32(buf)==0){Touch(buf,(int)header,dev);return;}
    if(size<header+27||Marshal.ReadInt32(buf)!=2||Marshal.ReadInt32(buf,(int)header)!=19||!IsOurDevice(dev))return;
    for(int i=(int)header+8;i+19<=size;i+=19){
+    if(Marshal.ReadByte(buf,i)==3&&Marshal.ReadByte(buf,i+1)==2&&Marshal.ReadByte(buf,i+2)==8&&Marshal.ReadByte(buf,i+3)==5&&Marshal.ReadInt16(buf,i+8)==9){
+     if(motorDevice==null||motorHandle!=dev){motorDevice=MotorPath(dev);motorHandle=dev;lastCable=-1;}
+     if(held!=IntPtr.Zero||Selecting||pressed)battery.ActionAt(DateTime.UtcNow);
+     battery.Report(DateTime.UtcNow,Marshal.ReadByte(buf,i+10),Marshal.ReadByte(buf,i+11),Marshal.ReadByte(buf,i+12),(ushort)Marshal.ReadInt16(buf,i+17));PowerAlerts();continue;
+    }
+    if(Marshal.ReadByte(buf,i)==3&&Marshal.ReadByte(buf,i+1)==2&&Marshal.ReadByte(buf,i+2)==5&&Marshal.ReadByte(buf,i+3)==4&&Marshal.ReadByte(buf,i+4)==2&&waitingSeq!=0&&waitingSeq==(ushort)Marshal.ReadInt16(buf,i+5)&&watch.ElapsedMilliseconds-ackAt<3000){
+     int rc=Marshal.ReadByte(buf,i+7);waitingSeq=0;BuzzStatus(rc==0?"设备已应答，请确认震动手感。":"设备返回状态 "+rc);continue;
+    }
     if(Marshal.ReadByte(buf,i)!=4||Marshal.ReadByte(buf,i+1)!=2)continue;
     int seq=Marshal.ReadInt32(buf,i+4);
     if(prevSeq==seq)continue;prevSeq=seq;
@@ -1471,15 +1899,16 @@ class OpenGrip:Form {
     int k=id==2?0:id==1?1:id==0?2:id==3?3:-1;
     last=DateTime.Now.ToString("HH:mm:ss")+" HID "+id+" / "+action;
     if(k<0)continue;
+    battery.ActionAt(DateTime.UtcNow);
     CancelScroll();
     diag[2*k+(action==4?1:0)].Set();
     if(action==4){
      releasedAt[k]=DateTime.UtcNow;FinishSelect(k,dev);
-     if(held==dev&&voiceKey==k){if(recording)Transcribe();Release();}
+     if(held==dev&&voiceKey==k){bool was=recording||ctrl;if(recording)Transcribe();Release();if(was)Alert(3);}
      continue;
     }
     if(escReady&&k==2&&action==1&&bindings[8]=="TogglePad"&&until[2]==0&&
-       (DateTime.UtcNow-releasedAt[2]).TotalMilliseconds>=240){UnlockPad();continue;}
+       (DateTime.UtcNow-releasedAt[2]).TotalMilliseconds>=240){UnlockPad();Alert(6);continue;}
     if(held!=IntPtr.Zero||Selecting)continue;
     if(k==3&&action==1&&!testing&&bindings[12]=="Windows"){
      var window=GetForegroundWindow();
@@ -1491,7 +1920,7 @@ class OpenGrip:Form {
      if(bindings[4*k+3]=="HoldSelect"&&!testing){BeginSelect(k,dev);continue;}
      if(bindings[4*k+3]=="Voice"&&!testing){
       if(Vendor())continue;
-      voiceKey=k;held=dev;since=DateTime.UtcNow;Voice();
+      voiceKey=k;held=dev;since=DateTime.UtcNow;Voice();if(recording||ctrl)Alert(2);
      }else Dispatch(k,3);
      continue;
     }
@@ -1502,15 +1931,18 @@ class OpenGrip:Form {
   }finally{Marshal.FreeHGlobal(buf);}
  }
  protected override void WndProc(ref Message m){
-  if(m.Msg==0x312&&m.WParam.ToInt32()==escapeId){UnlockPad();return;}
+  if(m.Msg==0x312&&m.WParam.ToInt32()==escapeId){UnlockPad();Alert(6);return;}
   if((m.Msg==254&&m.WParam.ToInt32()==2)||m.Msg==17||m.Msg==126||
      (m.Msg==536&&m.WParam.ToInt32()==4))if(escReady)UnlockPad();
+  if(m.Msg==254&&m.WParam.ToInt32()==2&&m.LParam==motorHandle){motorDevice=null;battery.Break();lastCable=-1;}
   if(m.Msg==254){mouseDev=otherMouse=IntPtr.Zero;CapturePointer();ClearPending();prevSeq=-1;}
+  if(m.Msg==536&&(m.WParam.ToInt32()==4||m.WParam.ToInt32()==18))battery.Break();
   if(m.Msg==255)InputKey(m.LParam);
   if((m.Msg==254 && m.WParam.ToInt32()==2 && held==m.LParam)||m.Msg==17||m.Msg==536)Release();
   base.WndProc(ref m);
  }
  OpenGrip(){
+  Theme(Path.GetFileName(Application.ExecutablePath)=="Verify.exe"?File.Exists(Path.Combine(Application.StartupPath,"dark.flag")):Dark());
   for(int j=0;j<13;j++)diag[j]=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\VoiceKeyCheck_303A_"+j);
   openSettings=new EventWaitHandle(false,EventResetMode.AutoReset,openName);
   var mouse=new Device{page=1,usage=2,flags=0x2100,hwnd=Handle};
@@ -1520,9 +1952,11 @@ class OpenGrip:Form {
   var menu=new ContextMenuStrip();
   var settings=menu.Items.Add("按键与触摸板设置",null,delegate{Settings(false);});
   settings.Font=new Font(menu.Font,FontStyle.Bold);
+  ReadBuzz();menu.Items.Add("震动提醒",null,delegate{VibrationPage();});
+  batteryMenu=new ToolStripMenuItem("电量与耗电记录");batteryMenu.Click+=delegate{PowerPage();};menu.Items.Add(batteryMenu);
   tray.DoubleClick+=delegate{Settings(false);};
   var pause=new ToolStripMenuItem("暂停映射"){CheckOnClick=true};
-  pause.CheckedChanged+=delegate{UnlockPad();ClearPending();Release();paused=pause.Checked;CapturePointer();tray.Text=Ready();};
+  pause.CheckedChanged+=delegate{UnlockPad();ClearPending();Release();battery.Break();paused=pause.Checked;CapturePointer();tray.Text=Ready();};
   for(int i=0;i<2;i++)events[i]=new EventWaitHandle(false,EventResetMode.AutoReset,Signal(i));
   offline=new ToolStripMenuItem("使用本机识别"){CheckOnClick=true};
   menu.Items.Add("本机音频模型",null,delegate{Settings(false);((Button)panel.Controls["audioPage"]).PerformClick();});
@@ -1538,7 +1972,7 @@ class OpenGrip:Form {
   tray.ContextMenuStrip=menu;tray.Visible=true;LoadBindings();
   glide.Tick+=delegate{ScrollFrame();};
   timer.Interval=25;timer.Tick+=delegate{Tick();};timer.Start();
-  Application.ThreadExit+=delegate{StopViewWheel();FreePointer();Release();glide.Dispose();tray.Dispose();};
+  Application.ThreadExit+=delegate{battery.Break();StopViewWheel();FreePointer();Release();glide.Dispose();tray.Dispose();};
  }
  [STAThread] static void Main(string[] args){
   if(args.Length==1&&(args[0]=="--codex"||args[0]=="--claude")){
@@ -1555,6 +1989,8 @@ class OpenGrip:Form {
     if(Array.IndexOf(args,"--gestures")>=0)app.ToggleMode(true);
     if(Array.IndexOf(args,"--plain-wheel")>=0)app.ToggleMode(false);
     if(args.Length==0||args[0]=="--settings")app.Settings(false);
+    if(args.Length>0&&args[0]=="--vibration")app.VibrationPage();
+    if(args.Length>0&&args[0]=="--battery")app.PowerPage();
     if(args.Length>0&&args[0]=="--audio"){app.Settings(false);app.BeginInvoke((Action)delegate{app.panel.Show();((Button)app.panel.Controls["audioPage"]).PerformClick();});}
     if(args.Length>0&&args[0]=="--pad"){app.Settings(false);((Button)app.panel.Controls["padPage"]).PerformClick();}
     try{Application.Run();}finally{app.StopViewWheel();app.FreePointer();}

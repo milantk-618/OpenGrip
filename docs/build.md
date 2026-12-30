@@ -18,7 +18,7 @@
 
 ```powershell
 Get-FileHash .\OpenGrip.exe -Algorithm SHA256
-Get-FileHash .\OpenGrip-1.2.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\OpenGrip-1.3.0-win-x64.zip -Algorithm SHA256
 ```
 
 ## 提交反馈

@@ -10,6 +10,12 @@ An independent Windows x64 controller utility compatible with WhisPrompt hardwar
 4. Hold B and swipe or turn the wheel to select text. Triple-tap C to copy. Double-tap A to paste. A single tap on A sends Enter, which may submit messages.
 5. Hold A for WeChat dictation using Ctrl + Win. WeChat may use online services. Optional local ASR needs a separate compatible Voice Hub installation and weights. Neither is bundled.
 
+### Changes in v1.3.0
+
+Click the battery reading to enable local CSV history (记录耗电历史). Logging defaults to off. Turning it off preserves existing files and live readings. The seven-day summary separates observed activity, idle time and estimated idle periods. Rates use percentage points per hour.
+
+The 震动提醒 tab offers 12 events and three pulse lengths. Automatic vibration is off by default. Select a duration and click 试震 to test. Completion events require manual setup. The updated UI supports light and dark themes and corrects rendering artifacts at high DPI.
+
 ### Changes in v1.2.0
 
 - Assign 换行（Shift+Enter） to insert a line break in supported editors.

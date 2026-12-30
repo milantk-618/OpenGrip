@@ -7,6 +7,9 @@
 *.wav
 *.tmp
 keys.txt*
+battery.ini*
+vibration.ini*
+BatteryHistory/
 config.json
 .env*
 __pycache__/
